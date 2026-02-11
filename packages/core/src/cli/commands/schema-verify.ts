@@ -142,7 +142,7 @@ export async function quickSchemaVerify(
  */
 export async function verifyTablesExist(
   client: any,
-  tables: string[] = CORE_TABLES
+  tables: readonly string[] = CORE_TABLES
 ): Promise<{ exists: string[]; missing: string[] }> {
   const exists: string[] = [];
   const missing: string[] = [];
@@ -170,7 +170,7 @@ export async function verifyTablesExist(
  */
 export async function verifyFunctionsExist(
   client: any,
-  functions: string[] = CORE_FUNCTIONS
+  functions: readonly string[] = CORE_FUNCTIONS
 ): Promise<{ exists: string[]; missing: string[] }> {
   const exists: string[] = [];
   const missing: string[] = [];

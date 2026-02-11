@@ -401,7 +401,7 @@ describe('validateQueryOp', () => {
 
   it('should validate sort fields', () => {
     const query = {
-      orderBy: [{ field: 'secret_field', direction: 'asc' }],
+      orderBy: [{ field: 'secret_field', direction: 'asc' as const }],
     };
 
     const result = validateQueryOpFn(query, {
@@ -416,7 +416,7 @@ describe('validateQueryOp', () => {
     const query = {
       select: ['id', 'name'],
       fieldEqs: [{ field: 'status', value: 'active' }],
-      orderBy: [{ field: 'created_at', direction: 'desc' }],
+      orderBy: [{ field: 'created_at', direction: 'desc' as const }],
     };
 
     const result = validateQueryOpFn(query, {

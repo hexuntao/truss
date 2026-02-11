@@ -82,8 +82,8 @@ describe('InMemoryCookieStore', () => {
 
       const calls = store.getSetCookieCalls();
       expect(calls).toHaveLength(2);
-      expect(calls[0].options).toEqual({ httpOnly: true, maxAge: 3600 });
-      expect(calls[1].options).toEqual({ httpOnly: false, maxAge: 7200 });
+      expect(calls[0]!.options).toEqual({ httpOnly: true, maxAge: 3600 });
+      expect(calls[1]!.options).toEqual({ httpOnly: false, maxAge: 7200 });
     });
 
     it('should handle empty setAll call', () => {
@@ -151,8 +151,8 @@ describe('InMemoryCookieStore', () => {
       // 两条记录都存在
       const calls = store.getSetCookieCalls();
       expect(calls).toHaveLength(2);
-      expect(calls[0].value).toBe('first');
-      expect(calls[1].value).toBe('second');
+      expect(calls[0]!.value).toBe('first');
+      expect(calls[1]!.value).toBe('second');
     });
   });
 });

@@ -74,12 +74,16 @@ export const CORE_TABLES = [
   'rbac_state',
   'audit_logs',
   'core_meta',
-] as const;
+] as const satisfies readonly string[];
 
 /**
  * 核心函数列表
  */
-export const CORE_FUNCTIONS = ['authorize', 'get_user_roles', 'is_tenant_admin'] as const;
+export const CORE_FUNCTIONS = [
+  'authorize',
+  'get_user_roles',
+  'is_tenant_admin',
+] as const satisfies readonly string[];
 
 // ============================================================================
 // 验证函数

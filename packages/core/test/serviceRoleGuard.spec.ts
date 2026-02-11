@@ -115,7 +115,7 @@ describe('ServiceRoleGuard', () => {
 
       const records = guard.getUsageRecords();
       expect(records).toHaveLength(1);
-      expect(records[0].allowed).toBe(true);
+      expect(records[0]!.allowed).toBe(true);
     });
 
     it('should limit records', () => {
