@@ -9,6 +9,10 @@
 
 export const VERSION = '0.1.0';
 
+export type { CreateCoreAppOptions, TrussApp } from './app/createCoreApp';
+// App 工厂
+export { createCoreApp, createDevApp, createProdApp } from './app/createCoreApp';
+
 // 配置与类型（使用显式导出避免重复导出冲突）
 export type {
   AuditConfig,
