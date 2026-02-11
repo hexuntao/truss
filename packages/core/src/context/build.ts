@@ -178,7 +178,8 @@ function parseJwtPayload(token: string): Record<string, unknown> | null {
 export async function resolveTenant(
   opts: CoreOptions,
   headers: Record<string, string>,
-  session: TrussSession | null
+  session: TrussSession | null,
+  supabaseClient?: SupabaseClient
 ): Promise<TrussTenant | null> {
   const tenantConfig = opts.tenant || {};
   const source = tenantConfig.source || 'header';
@@ -203,9 +204,28 @@ export async function resolveTenant(
       }
       break;
     }
-    case 'membership_only':
-      // 需要查询 memberships 表，不在这里处理
+    case 'membership_only': {
+      // 从 memberships 表查询用户的租户
+      if (supabaseClient && session?.userId) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('memberships')
+            .select('tenant_id')
+            .eq('user_id', session.userId)
+            .eq('status', 'active')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (!error && data) {
+            tenantId = data.tenant_id;
+          }
+        } catch (e) {
+          console.error('[resolveTenant] Membership query error:', e);
+        }
+      }
       break;
+    }
     case 'subdomain': {
       const host = headers.host || '';
       const parts = host.split('.');

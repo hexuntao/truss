@@ -73,6 +73,15 @@ export interface CreateCoreAppOptions {
   internalSecret?: string;
   /** 路由前缀配置 */
   scopes?: ScopeConfig;
+  /** CORS 配置 */
+  cors?: {
+    /** 允许的来源列表 */
+    origins?: string[];
+    /** 是否允许携带凭据 */
+    credentials?: boolean;
+    /** CORS 预检缓存时间（秒） */
+    maxAge?: number;
+  };
 }
 
 // ============================================================================
@@ -158,7 +167,22 @@ export function createCoreApp(input: CreateCoreAppOptions): TrussApp {
   // 注册全局中间件
   app.use('*', createTraceIdMiddleware());
   app.use('*', createErrorMiddleware());
-  app.use('*', cors());
+
+  // CORS 中间件（支持自定义配置）
+  const corsOptions = input.cors;
+  if (corsOptions?.origins) {
+    app.use(
+      '*',
+      cors({
+        origin: corsOptions.origins,
+        credentials: corsOptions.credentials ?? true,
+        maxAge: corsOptions.maxAge,
+      })
+    );
+  } else {
+    // 默认：允许所有来源
+    app.use('*', cors());
+  }
 
   // Session 中间件
   app.use(

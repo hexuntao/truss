@@ -21,13 +21,14 @@ export function createTenantMiddleware(opts: CoreOptions) {
   return async function tenantMiddleware(c: Context, next: Next): Promise<void> {
     const session = getSession(c);
     const cookieStore = getCookieStore(c);
+    const supabaseClient = c.get('truss_supabase');
     if (!cookieStore) {
       throw new Error('CookieStore not found. Install sessionMiddleware first.');
     }
 
     // 解析 Tenant
     const headers = c.req.header();
-    const tenant = await resolveTenant(opts, headers, session);
+    const tenant = await resolveTenant(opts, headers, session, supabaseClient ?? undefined);
 
     // 注入上下文
     c.set('truss_tenant', tenant);

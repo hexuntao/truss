@@ -116,6 +116,29 @@ export function coreFail<T = unknown>(c: Context, message: string, data?: T): Tr
 // 错误处理中间件
 // ============================================================================
 
+// ============================================================================
+// HTTP 状态码映射
+// ============================================================================
+
+/**
+ * 业务错误码到 HTTP 状态码的映射
+ */
+const ERR_CODE_TO_HTTP_STATUS: Record<number, number> = {
+  // 通用失败 (1001) -> 400 Bad Request
+  1001: 400,
+  // 参数校验失败 (1002) -> 400 Bad Request
+  1002: 400,
+  // Core 内部错误 (1003) -> 500 Internal Server Error
+  1003: 500,
+};
+
+/**
+ * 将业务错误码转换为 HTTP 状态码
+ */
+function errCodeToHttpStatus(code: number): number {
+  return ERR_CODE_TO_HTTP_STATUS[code] ?? 400;
+}
+
 /**
  * 统一错误处理中间件
  *
@@ -143,8 +166,9 @@ export function createErrorMiddleware(options?: {
         error.traceId = traceId;
         logger(error, traceId);
 
-        const statusCode = error.code >= 1000 && error.code < 1100 ? error.code : 400;
-        c.status(statusCode as 400);
+        // 业务错误码转换为正确的 HTTP 状态码
+        const statusCode = errCodeToHttpStatus(error.code);
+        c.status(statusCode as 400 | 401 | 403 | 404 | 500);
         c.json(fail(c, error.message, error.code, error.data));
       } else if (error instanceof Error) {
         // 未知错误
