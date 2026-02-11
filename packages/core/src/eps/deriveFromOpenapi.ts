@@ -4,7 +4,11 @@
  * 从 OpenAPI 派生 EPS 契约
  */
 
-import type { OpenAPIRegistry } from '@hono/zod-openapi';
+// 定义简化的 OpenAPIRegistry 接口
+interface OpenAPIRegistry {
+  generateSpec(options?: { apiVersion?: string }): { paths: Record<string, unknown> };
+  register(path: string, method: string, routeConfig: unknown): void;
+}
 
 // ============================================================================
 // EPS 类型定义

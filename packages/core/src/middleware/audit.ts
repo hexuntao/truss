@@ -7,7 +7,7 @@
 import type { Context, Next } from 'hono';
 import type { CoreOptions } from '../config/types';
 import { getRouteMeta, isAuditSkip } from './routeMeta';
-import { getSession, getSupabaseClient } from './session';
+import { getSession } from './session';
 import { getTenantId } from './tenant';
 import { getTraceId } from './traceId';
 
@@ -136,7 +136,7 @@ async function recordAuditLog(
   const { tenantId, userId, action, resource, detail, tableName = DEFAULT_AUDIT_TABLE } = options;
 
   // 获取 Supabase 客户端
-  const sb = c.get('truss_supabase');
+  const sb = c.get('truss_supabase') as any;
   if (!sb) {
     console.error('[audit] Supabase client not available');
     return;
@@ -293,13 +293,13 @@ export async function queryAuditLogs(
   data: Array<Record<string, unknown>>;
   error: Error | null;
 }> {
-  const sb = c.get('truss_supabase');
+  const sb = c.get('truss_supabase') as any;
   if (!sb) {
     return { data: [], error: new Error('Supabase client not available') };
   }
 
   const client = sb.asUser();
-  const tableName = c.get('truss_opts')?.audit?.tableName || DEFAULT_AUDIT_TABLE;
+  const tableName = (c.get('truss_opts') as any)?.audit?.tableName || DEFAULT_AUDIT_TABLE;
 
   let query = client.from(tableName).select('*');
 

@@ -16,7 +16,7 @@ import { createHmac } from 'crypto';
 import type { Context, Next } from 'hono';
 import type { CoreOptions } from '../config/types';
 import { fail } from './error';
-import { getRouteMeta, isInternalOnly } from './routeMeta';
+import { getRouteMeta } from './routeMeta';
 
 // ============================================================================
 // 配置
@@ -183,7 +183,7 @@ export function createInternalGuardMiddleware(opts: CoreOptions) {
 
     // 2. 验证时间戳
     const timestamp = parseInt(ts, 10);
-    if (isNaN(timestamp)) {
+    if (Number.isNaN(timestamp)) {
       throw fail(c, 'Invalid timestamp', 1003);
     }
 

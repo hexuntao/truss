@@ -7,13 +7,7 @@ import {
   parseQueryOp as parseQueryOpFn,
   validateQueryOp as validateQueryOpFn,
 } from '../src/crud/queryop/parse';
-import {
-  isSensitiveField,
-  parseQueryOp,
-  QueryOpBuilder,
-  SENSITIVE_FIELDS,
-  validateQueryOp,
-} from '../src/crud/queryop/types';
+import { isSensitiveField, QueryOpBuilder } from '../src/crud/queryop/types';
 
 // ============================================================================
 // isSensitiveField

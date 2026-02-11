@@ -40,7 +40,7 @@ export {
   getInternalSecret,
   getNonceCacheSize,
   isInternalCall,
-  setInternalHeaders,
+  // setInternalHeaders 已移至 security/hmacInternal.ts
 } from './internalGuard';
 export {
   checkPermission,
@@ -72,7 +72,6 @@ export {
   getJwt,
   getSession,
   getSupabaseClient,
-  getSupabaseServiceClient,
   getUserId,
   isAuthenticated,
   requireAuth,

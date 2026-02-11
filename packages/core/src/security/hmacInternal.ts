@@ -137,7 +137,10 @@ class NonceCache {
 
       const toRemove = Math.floor(this.maxSize / 2);
       for (let i = 0; i < toRemove; i++) {
-        this.cache.delete(entries[i][0]);
+        const entry = entries[i];
+        if (entry) {
+          this.cache.delete(entry[0]);
+        }
       }
     }
   }
@@ -309,7 +312,7 @@ export class InternalSignatureValidator {
 
     // 2. 验证时间戳
     const timestamp = parseInt(ts, 10);
-    if (isNaN(timestamp)) {
+    if (Number.isNaN(timestamp)) {
       return { valid: false, error: 'Invalid timestamp' };
     }
 

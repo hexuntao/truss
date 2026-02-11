@@ -5,7 +5,7 @@
  */
 
 import type { Context, Next } from 'hono';
-import type { RouteMeta as IRouteMeta, ROUTE_TAGS } from '../config/types';
+import type { RouteMeta as IRouteMeta } from '../config/types';
 import { resolveRouteMeta } from '../context/build';
 
 // ============================================================================
@@ -51,8 +51,6 @@ export function createRouteMetaMiddleware(customTags?: Record<string, boolean | 
         if (matchPath(pattern, path)) {
           if (Array.isArray(tagConfig)) {
             tags = [...tags, ...tagConfig];
-          } else if (tagConfig) {
-            tags.push(tagConfig);
           }
         }
       }
@@ -107,7 +105,8 @@ export function getRouteMeta(c: Context): IRouteMeta {
  */
 export function hasRouteTag(c: Context, tag: string): boolean {
   const routeMeta = getRouteMeta(c);
-  return routeMeta?.tags.includes(tag) ?? false;
+  if (!routeMeta) return false;
+  return (routeMeta.tags as string[]).includes(tag);
 }
 
 /**

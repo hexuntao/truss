@@ -5,11 +5,10 @@
  */
 
 import type { Context, Next } from 'hono';
-import type { CoreOptions, RouteMeta } from '../config/types';
-import { fail } from './error';
+import type { CoreOptions } from '../config/types';
 import { getRouteMeta } from './routeMeta';
 import { getSession, requireAuth } from './session';
-import { getTenant, requireTenant } from './tenant';
+import { requireTenant } from './tenant';
 
 // ============================================================================
 // 认证守卫工厂
@@ -87,7 +86,7 @@ export function createOptionalAuthMiddleware(opts: CoreOptions) {
  * 强制认证守卫（无条件检查）
  */
 export function requireAuthMiddleware() {
-  return async function requireAuth(c: Context, next: Next): Promise<void> {
+  return async function requireAuthCheck(c: Context, next: Next): Promise<void> {
     requireAuth(c);
     await next();
   };
@@ -125,14 +124,14 @@ export function createFullAuthGuardMiddleware(opts: CoreOptions) {
       const path = c.req.path.toLowerCase();
       const scopes = opts.scopes || {};
 
-      const requireTenant =
+      const shouldRequireTenant =
         scopes.admin && path.startsWith(scopes.admin)
           ? opts.tenant?.adminRequireTenant !== false
           : scopes.app && path.startsWith(scopes.app)
             ? opts.tenant?.appRequireTenant !== false
             : false;
 
-      if (requireTenant) {
+      if (shouldRequireTenant) {
         requireTenant(c);
       }
     }

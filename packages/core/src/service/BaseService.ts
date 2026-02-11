@@ -4,7 +4,6 @@
  * 基础服务类，支持 CRUD 操作和 hooks
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Context } from 'hono';
 import type { CrudAction, PaginationParams, PaginationResult } from '../config/types';
 import { getSupabaseClient } from '../middleware/session';
@@ -62,10 +61,10 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
   }
 
   /**
-   * 获取 Supabase 客户端
+   * 获取客户端
    */
-  protected get client(): SupabaseClient<T> {
-    return getSupabaseClient(this.c) as SupabaseClient<T>;
+  protected get client(): any {
+    return getSupabaseClient(this.c);
   }
 
   /**
@@ -82,6 +81,31 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
     return this.config.tableName;
   }
 
+  /**
+   * 获取配置
+   */
+  protected getServiceConfig(): BaseServiceConfig {
+    return this.config;
+  }
+
+  // ============================================================================
+  // Hooks（可覆写）
+  // ============================================================================
+
+  /**
+   * 添加前的 Hook
+   */
+  protected async modifyBefore(action: CrudAction, data: unknown): Promise<unknown> {
+    return data;
+  }
+
+  /**
+   * 添加后的 Hook
+   */
+  protected async modifyAfter(action: CrudAction, data: unknown): Promise<unknown> {
+    return data;
+  }
+
   // ============================================================================
   // CRUD 操作（可覆写）
   // ============================================================================
@@ -91,7 +115,7 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
    */
   async add(data: Partial<T>): Promise<{ data: T | null; error: Error | null }> {
     const processed = await this.modifyBefore('add', data);
-    const result = await this._add(processed);
+    const result = await this._add(processed as Partial<T>);
     if (result.data) {
       result.data = (await this.modifyAfter('add', result.data)) as T;
     }
@@ -121,11 +145,16 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
     insertData.created_at = new Date().toISOString();
     insertData.updated_at = new Date().toISOString();
 
-    const { data: result, error } = await client
-      .from(this.tableName)
-      .insert(insertData)
-      .select()
-      .maybeSingle();
+    let query: any = client.from(this.tableName).insert(insertData);
+
+    const allowSelect = this.config.allowFields?.select;
+    if (allowSelect && allowSelect.length > 0) {
+      query = query.select(allowSelect.join(','));
+    } else {
+      query = query.select('*');
+    }
+
+    const { data: result, error } = await query.maybeSingle();
 
     if (error) {
       return { data: null, error: new Error(error.message) };
@@ -139,7 +168,7 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
    */
   async update(id: string, data: Partial<T>): Promise<{ data: T | null; error: Error | null }> {
     const processed = await this.modifyBefore('update', { id, ...data });
-    const result = await this._update(id, processed);
+    const result = await this._update(id, processed as Partial<T>);
     if (result.data) {
       result.data = (await this.modifyAfter('update', result.data)) as T;
     }
@@ -154,35 +183,32 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
     data: Partial<T>
   ): Promise<{ data: T | null; error: Error | null }> {
     const client = this.client;
-    const allowUpdate = this.config.allowFields?.update || [];
-
-    if (allowUpdate.length === 0) {
-      return { data: null, error: new Error('Update not allowed') };
-    }
+    const allowUpdate = this.config.allowFields?.update || Object.keys(data);
 
     const updateData: Record<string, unknown> = {};
     for (const key of allowUpdate) {
-      if (key in data && key !== 'id') {
+      if (key in data) {
         updateData[key] = (data as Record<string, unknown>)[key];
       }
     }
 
-    updateData.updated_at = new Date().toISOString();
-
-    let query = client
-      .from(this.tableName)
-      .update(updateData)
-      .eq('id', id) as unknown as SupabaseClient<T>['from'] extends (table: unknown) => infer Q
-      ? Q
-      : never;
-
-    // 软删除过滤
-    if (this.config.softDelete?.enabled) {
-      const deletedField = this.config.softDelete.field || 'deleted_at';
-      query = query.is(deletedField, null) as typeof query;
+    // 添加租户 ID
+    if (this.config.tenantField && this.tenantId) {
+      updateData[this.config.tenantField] = this.tenantId;
     }
 
-    const { data: result, error } = await query.select().maybeSingle();
+    updateData.updated_at = new Date().toISOString();
+
+    let query: any = client.from(this.tableName).update(updateData).eq('id', id);
+
+    const allowSelect = this.config.allowFields?.select;
+    if (allowSelect && allowSelect.length > 0) {
+      query = query.select(allowSelect.join(','));
+    } else {
+      query = query.select('*');
+    }
+
+    const { data: result, error } = await query.maybeSingle();
 
     if (error) {
       return { data: null, error: new Error(error.message) };
@@ -192,45 +218,14 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
   }
 
   /**
-   * 删除记录
-   */
-  async delete(id: string): Promise<{ success: boolean; error: Error | null }> {
-    const processed = await this.modifyBefore('delete', { id });
-    return await this._delete(id, processed);
-  }
-
-  /**
-   * 内部删除实现
-   */
-  protected async _delete(
-    id: string,
-    _data: { id: string }
-  ): Promise<{ success: boolean; error: Error | null }> {
-    const client = this.client;
-
-    let query = client
-      .from(this.tableName)
-      .delete()
-      .eq('id', id) as unknown as SupabaseClient<T>['from'] extends (table: unknown) => infer Q
-      ? Q
-      : never;
-
-    // 软删除
-    if (this.config.softDelete?.enabled) {
-      const deletedField = this.config.softDelete.field || 'deleted_at';
-      query = query.update({ [deletedField]: new Date().toISOString() }) as typeof query;
-    }
-
-    const { error } = await query;
-
-    return { success: !error, error: error ? new Error(error.message) : null };
-  }
-
-  /**
    * 查询单条记录
    */
   async info(id: string): Promise<{ data: T | null; error: Error | null }> {
-    return await this._info(id);
+    const result = await this._info(id);
+    if (result.data) {
+      result.data = (await this.modifyAfter('info', result.data)) as T;
+    }
+    return result;
   }
 
   /**
@@ -239,246 +234,219 @@ export class BaseService<T extends Record<string, unknown> = Record<string, unkn
   protected async _info(id: string): Promise<{ data: T | null; error: Error | null }> {
     const client = this.client;
 
-    let query = client
-      .from(this.tableName)
-      .select(this.config.allowFields?.select?.join(',') || '*')
-      .eq('id', id) as unknown as SupabaseClient<T>['from'] extends (table: unknown) => infer Q
-      ? Q
-      : never;
+    let query: any = client.from(this.tableName).eq('id', id);
+
+    const allowSelect = this.config.allowFields?.select;
+    if (allowSelect && allowSelect.length > 0) {
+      query = query.select(allowSelect.join(','));
+    } else {
+      query = query.select('*');
+    }
 
     // 软删除过滤
     if (this.config.softDelete?.enabled) {
-      const deletedField = this.config.softDelete.field || 'deleted_at';
-      query = query.is(deletedField, null) as typeof query;
+      const field = this.config.softDelete.field || 'deleted_at';
+      query = query.is(field, null);
     }
 
-    const { data, error } = await query.maybeSingle();
+    const { data: result, error } = await query.maybeSingle();
 
     if (error) {
       return { data: null, error: new Error(error.message) };
     }
 
-    return { data: data as T, error: null };
+    return { data: result as T, error: null };
   }
 
   /**
    * 查询列表
    */
-  async list(params?: {
-    filters?: Record<string, unknown>;
-    orderBy?: { field: string; direction?: 'asc' | 'desc' };
-    limit?: number;
-  }): Promise<{ data: T[]; error: Error | null }> {
-    return await this._list(params);
+  async list(
+    params?: PaginationParams
+  ): Promise<{ data: T[]; error: Error | null; pagination?: PaginationResult }> {
+    const result = await this._list(params);
+    if (result.data) {
+      result.data = (await this.modifyAfter('list', result.data)) as T[];
+    }
+    return result;
   }
 
   /**
    * 内部列表查询实现
    */
-  protected async _list(params?: {
-    filters?: Record<string, unknown>;
-    orderBy?: { field: string; direction?: 'asc' | 'desc' };
-    limit?: number;
-  }): Promise<{ data: T[]; error: Error | null }> {
+  protected async _list(
+    params?: PaginationParams
+  ): Promise<{ data: T[]; error: Error | null; pagination?: PaginationResult }> {
     const client = this.client;
 
-    let query = client
-      .from(this.tableName)
-      .select(
-        this.config.allowFields?.select?.join(',') || '*'
-      ) as unknown as SupabaseClient<T>['from'] extends (table: unknown) => infer Q ? Q : never;
+    let query: any = client.from(this.tableName);
 
-    // 过滤
-    if (params?.filters) {
-      for (const [key, value] of Object.entries(params.filters)) {
-        if (this.config.allowFields?.filter?.includes(key)) {
-          query = query.eq(key, value) as typeof query;
+    const allowSelect = this.config.allowFields?.select;
+    const allowFilter = this.config.allowFields?.filter || [];
+    const allowSort = this.config.allowFields?.sort || [];
+
+    // 过滤条件
+    const filterFields = params?.filterFields || {};
+    for (const [field, value] of Object.entries(filterFields)) {
+      if (allowFilter.includes(field)) {
+        if (Array.isArray(value)) {
+          query = query.in(field, value);
+        } else {
+          query = query.eq(field, value);
         }
       }
     }
 
     // 租户过滤
     if (this.config.tenantField && this.tenantId) {
-      query = query.eq(this.config.tenantField, this.tenantId) as typeof query;
+      query = query.eq(this.config.tenantField, this.tenantId);
     }
 
     // 软删除过滤
     if (this.config.softDelete?.enabled) {
-      const deletedField = this.config.softDelete.field || 'deleted_at';
-      query = query.is(deletedField, null) as typeof query;
+      const field = this.config.softDelete.field || 'deleted_at';
+      query = query.is(field, null);
     }
 
     // 排序
-    const sortField = params?.orderBy?.field || 'created_at';
-    const sortDirection = params?.orderBy?.direction || 'desc';
-    query = query.order(sortField, { ascending: sortDirection === 'asc' }) as typeof query;
+    const sortField = params?.orderBy || allowSort[0] || 'created_at';
+    const sortDirection = params?.orderDirection || 'desc';
+    query = query.order(sortField, { ascending: sortDirection === 'asc' });
 
-    // 限制
-    if (params?.limit) {
-      query = query.limit(params.limit) as typeof query;
-    }
+    // 分页
+    const page = params?.page || 1;
+    const pageSize = Math.min(params?.pageSize || 20, 100);
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+    query = query.range(from, to);
 
-    const { data, error } = await query;
+    const { data: result, error } = await query;
 
     if (error) {
       return { data: [], error: new Error(error.message) };
     }
 
-    return { data: (data || []) as T[], error: null };
+    return {
+      data: (result as T[]) || [],
+      error: null,
+      pagination: {
+        page,
+        size: pageSize,
+        total: -1, // 需要单独查询 count
+        totalPages: -1,
+      },
+    };
   }
 
   /**
-   * 查询分页
+   * 分页查询
    */
   async page(
-    params: PaginationParams & {
-      filters?: Record<string, unknown>;
-      orderBy?: { field: string; direction?: 'asc' | 'desc' };
-    }
-  ): Promise<{ data: T[]; pagination: PaginationResult; error: Error | null }> {
-    return await this._page(params);
-  }
-
-  /**
-   * 内部分页查询实现
-   */
-  protected async _page(
-    params: PaginationParams & {
-      filters?: Record<string, unknown>;
-      orderBy?: { field: string; direction?: 'asc' | 'desc' };
-    }
-  ): Promise<{ data: T[]; pagination: PaginationResult; error: Error | null }> {
-    const client = this.client;
-    const page = params.page || 1;
-    const size = params.size || 20;
-    const from = (page - 1) * size;
-    const to = from + size - 1;
-
-    let query = client
-      .from(this.tableName)
-      .select(this.config.allowFields?.select?.join(',') || '*', {
-        count: 'exact',
-      }) as unknown as SupabaseClient<T>['from'] extends (table: unknown) => infer Q ? Q : never;
-
-    // 过滤
-    if (params.filters) {
-      for (const [key, value] of Object.entries(params.filters)) {
-        if (this.config.allowFields?.filter?.includes(key)) {
-          query = query.eq(key, value) as typeof query;
-        }
-      }
-    }
-
-    // 租户过滤
-    if (this.config.tenantField && this.tenantId) {
-      query = query.eq(this.config.tenantField, this.tenantId) as typeof query;
-    }
-
-    // 软删除过滤
-    if (this.config.softDelete?.enabled) {
-      const deletedField = this.config.softDelete.field || 'deleted_at';
-      query = query.is(deletedField, null) as typeof query;
-    }
-
-    // 排序
-    const sortField = params.orderBy?.field || 'created_at';
-    const sortDirection = params.orderBy?.direction || 'desc';
-    query = query.order(sortField, { ascending: sortDirection === 'asc' }) as typeof query;
-
-    // 分页
-    query = query.range(from, to) as typeof query;
-
-    const { data, error, count } = await query;
-
-    if (error) {
-      return {
-        data: [],
-        pagination: { page, size, total: 0, totalPages: 0 },
-        error: new Error(error.message),
-      };
-    }
-
-    const total = count || 0;
-    const totalPages = Math.ceil(total / size);
-
+    params?: PaginationParams
+  ): Promise<{ data: T[]; error: Error | null; pagination: PaginationResult }> {
+    const result = await this._list(params);
     return {
-      data: (data || []) as T[],
-      pagination: { page, size, total, totalPages },
-      error: null,
+      data: result.data || [],
+      error: result.error,
+      pagination: result.pagination || { page: 1, size: 20, total: 0, totalPages: 0 },
     };
   }
 
-  // ============================================================================
-  // Hooks
-  // ============================================================================
-
   /**
-   * 修改前 Hook
+   * 删除记录
    */
-  protected async modifyBefore(action: CrudAction, data: unknown): Promise<unknown> {
-    return data;
+  async delete(
+    id: string,
+    permanent?: boolean
+  ): Promise<{ success: boolean; error: Error | null }> {
+    const result = await this._delete(id, permanent);
+    if (result.success) {
+      await this.modifyAfter('delete', { id });
+    }
+    return result;
   }
 
   /**
-   * 修改后 Hook
+   * 内部删除实现
    */
-  protected async modifyAfter(action: CrudAction, data: unknown): Promise<unknown> {
-    return data;
-  }
-
-  /**
-   * 设置修改前 Hook
-   */
-  setModifyBefore(hook: ModifyHook): this {
-    const original = this.modifyBefore.bind(this);
-    this.modifyBefore = async (action, data) => {
-      const result = await original(action, data);
-      return await hook(result, { c: this.c, action });
-    };
-    return this;
-  }
-
-  /**
-   * 设置修改后 Hook
-   */
-  setModifyAfter(hook: ModifyHook): this {
-    const original = this.modifyAfter.bind(this);
-    this.modifyAfter = async (action, data) => {
-      const result = await original(action, data);
-      return await hook(result, { c: this.c, action });
-    };
-    return this;
-  }
-
-  // ============================================================================
-  // RPC 调用
-  // ============================================================================
-
-  /**
-   * 调用 RPC 函数
-   */
-  async rpc<R = unknown>(
-    fnName: string,
-    args?: Record<string, unknown>
-  ): Promise<{ data: R | null; error: Error | null }> {
+  protected async _delete(
+    id: string,
+    permanent?: boolean
+  ): Promise<{ success: boolean; error: Error | null }> {
     const client = this.client;
 
-    const { data, error } = await client.rpc(fnName, args as any);
+    // 软删除
+    if (this.config.softDelete?.enabled && !permanent) {
+      const field = this.config.softDelete.field || 'deleted_at';
+      const { error } = await client
+        .from(this.tableName)
+        .update({ [field]: new Date().toISOString() })
+        .eq('id', id);
 
-    if (error) {
-      return { data: null, error: new Error(error.message) };
+      if (error) {
+        return { success: false, error: new Error(error.message) };
+      }
+
+      return { success: true, error: null };
     }
 
-    return { data: data as R, error: null };
+    // 永久删除
+    const { error } = await client.from(this.tableName).delete().eq('id', id);
+
+    if (error) {
+      return { success: false, error: new Error(error.message) };
+    }
+
+    return { success: true, error: null };
+  }
+
+  /**
+   * 批量操作
+   */
+  async batch(
+    operation: 'create' | 'update' | 'delete',
+    records: Partial<T>[]
+  ): Promise<{ success: boolean; error: Error | null; count?: number }> {
+    const client = this.client;
+
+    if (operation === 'create') {
+      const { error } = await client.from(this.tableName).insert(records);
+
+      if (error) {
+        return { success: false, error: new Error(error.message), count: 0 };
+      }
+
+      return { success: true, error: null, count: records.length };
+    }
+
+    if (operation === 'delete') {
+      const ids = records.map(r => r.id).filter(Boolean) as string[];
+      const { error } = await client.from(this.tableName).delete().in('id', ids);
+
+      if (error) {
+        return { success: false, error: new Error(error.message), count: 0 };
+      }
+
+      return { success: true, error: null, count: ids.length };
+    }
+
+    // update
+    const { error } = await client.from(this.tableName).upsert(records);
+
+    if (error) {
+      return { success: false, error: new Error(error.message), count: 0 };
+    }
+
+    return { success: true, error: null, count: records.length };
   }
 }
 
 // ============================================================================
-// 工厂函数
+// 服务创建工厂
 // ============================================================================
 
 /**
- * 创建 Service 实例
+ * 从 Context 创建服务实例
  */
 export function createService<T extends Record<string, unknown> = Record<string, unknown>>(
   c: Context,

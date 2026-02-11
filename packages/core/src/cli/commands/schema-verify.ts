@@ -10,7 +10,7 @@ import {
   CORE_TABLES,
   formatVerificationResult,
   verifySchema,
-} from '../schema/verify';
+} from '../../schema/verify';
 
 // ============================================================================
 // 命令实现

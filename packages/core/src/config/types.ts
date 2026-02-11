@@ -295,6 +295,14 @@ export type TableName = string;
 export interface PaginationParams {
   page?: number;
   size?: number;
+  /** 过滤字段 */
+  filterFields?: Record<string, unknown>;
+  /** 排序字段 */
+  orderBy?: string;
+  /** 排序方向 */
+  orderDirection?: 'asc' | 'desc';
+  /** 每页大小 */
+  pageSize?: number;
 }
 
 /** 分页结果 */

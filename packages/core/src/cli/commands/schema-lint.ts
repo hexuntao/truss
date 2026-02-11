@@ -68,8 +68,7 @@ const DEFAULT_RULES: LintRule[] = [
     type: 'security',
     severity: 'error',
     check: (content, fileName) => {
-      const isMigration =
-        fileName.includes('migrations') || content.includes('CREATE TABLE');
+      const isMigration = fileName.includes('migrations') || content.includes('CREATE TABLE');
       if (!isMigration)
         return {
           passed: true,
@@ -88,18 +87,11 @@ const DEFAULT_RULES: LintRule[] = [
         'audit_logs',
       ];
       for (const table of coreTables) {
-        const createTableRegex = new RegExp(
-          `CREATE TABLE.*\\b${table}\\b`,
-          'i',
-        );
+        const createTableRegex = new RegExp(`CREATE TABLE.*\\b${table}\\b`, 'i');
         if (createTableRegex.test(content)) {
           const hasRls =
-            content.includes(
-              `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`,
-            ) ||
-            content.includes(
-              `ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY`,
-            );
+            content.includes(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`) ||
+            content.includes(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY`);
           if (!hasRls) {
             return {
               passed: false,
@@ -173,10 +165,7 @@ const DEFAULT_RULES: LintRule[] = [
     type: 'required',
     severity: 'error',
     check: content => {
-      if (
-        !content.includes('CREATE OR REPLACE FUNCTION') &&
-        !content.includes('CREATE FUNCTION')
-      ) {
+      if (!content.includes('CREATE OR REPLACE FUNCTION') && !content.includes('CREATE FUNCTION')) {
         return {
           passed: true,
           ruleId: 'AUTH-001',
@@ -221,8 +210,7 @@ const DEFAULT_RULES: LintRule[] = [
   {
     id: 'RBAC-001',
     name: 'RBAC state table exists',
-    description:
-      'rbac_state table must exist for permission cache invalidation',
+    description: 'rbac_state table must exist for permission cache invalidation',
     type: 'required',
     severity: 'error',
     check: content => {
@@ -243,8 +231,7 @@ const DEFAULT_RULES: LintRule[] = [
           passed: false,
           ruleId: 'RBAC-001',
           message: 'rbac_state table not found',
-          suggestion:
-            'Create rbac_state table with tenant_id and rbac_version columns',
+          suggestion: 'Create rbac_state table with tenant_id and rbac_version columns',
         };
       }
 
@@ -307,10 +294,8 @@ const DEFAULT_RULES: LintRule[] = [
         return {
           passed: true, // Warning only
           ruleId: 'SEC-001',
-          message:
-            'Security definer function found - ensure it is internal-only',
-          suggestion:
-            'Add INTERNAL_ONLY tag and HMAC verification for these functions',
+          message: 'Security definer function found - ensure it is internal-only',
+          suggestion: 'Add INTERNAL_ONLY tag and HMAC verification for these functions',
         };
       }
 
@@ -377,11 +362,9 @@ export async function lintCommand(options: LintOptions): Promise<void> {
         r.ruleId.startsWith('AUTH') ||
         r.ruleId.startsWith('RBAC') ||
         r.ruleId.startsWith('META') ||
-        r.ruleId.startsWith('AUDIT'),
+        r.ruleId.startsWith('AUDIT')
     );
-    const warnings = results.results.filter(
-      r => !r.passed && !errors.includes(r),
-    );
+    const warnings = results.results.filter(r => !r.passed && !errors.includes(r));
 
     totalErrors += errors.length;
     totalWarnings += warnings.length;
@@ -399,8 +382,8 @@ export async function lintCommand(options: LintOptions): Promise<void> {
           results: allResults,
         },
         null,
-        2,
-      ),
+        2
+      )
     );
   } else {
     for (const output of allResults) {
@@ -443,11 +426,7 @@ async function findSqlFiles(path: string): Promise<string[]> {
   if (existsSync(path)) {
     const stats = lstatSync(path);
     if (stats.isDirectory()) {
-      const patterns = [
-        `${path}/**/*.sql`,
-        `${path}/migrations/**/*.sql`,
-        `${path}/seed/**/*.sql`,
-      ];
+      const patterns = [`${path}/**/*.sql`, `${path}/migrations/**/*.sql`, `${path}/seed/**/*.sql`];
       for (const pattern of patterns) {
         const matches = await glob(pattern);
         files.push(...matches);
@@ -466,7 +445,7 @@ async function findSqlFiles(path: string): Promise<string[]> {
 function lintContent(
   content: string,
   fileName: string,
-  rules: LintRule[],
+  rules: LintRule[]
 ): Omit<LintOutput, 'file'> {
   const results: LintResult[] = [];
 
@@ -501,7 +480,7 @@ export function createCustomRule(
   description: string,
   type: LintRule['type'],
   severity: LintRule['severity'],
-  check: LintRule['check'],
+  check: LintRule['check']
 ): LintRule {
   return {
     id,

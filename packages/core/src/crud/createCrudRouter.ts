@@ -23,12 +23,7 @@ import {
   executeList,
   executeUpdate,
 } from './queryop/apply';
-import {
-  parseQueryOp,
-  safeParseQueryOp,
-  validateQueryOp,
-} from './queryop/parse';
-import type { QueryOp, QueryOpBuilderOptions } from './queryop/types';
+import { parseQueryOp } from './queryop/parse';
 
 // ============================================================================
 // 配置
@@ -106,22 +101,15 @@ export interface CrudResourceConfig {
 export function createCrudRouter(
   app: Hono,
   config: CoreOptions,
-  resource: CrudResourceConfig,
+  resource: CrudResourceConfig
 ): void {
   const maxPageSize = DEFAULT_MAX_PAGE_SIZE;
   const defaultPageSize = DEFAULT_PAGE_SIZE;
 
-  const {
-    singular,
-    plural,
-    tableName,
-    module: moduleName,
-    permissionPrefix = singular,
-  } = resource;
+  const { singular, plural, tableName, module: moduleName, permissionPrefix = singular } = resource;
 
   // 派生效权 key
-  const perm = (action: string) =>
-    `${moduleName || permissionPrefix}:${plural}:${action}` as const;
+  const perm = (action: string) => `${moduleName || permissionPrefix}:${plural}:${action}` as const;
 
   // ============================================================================
   // POST /add - 添加
@@ -135,10 +123,7 @@ export function createCrudRouter(
         const body = await c.req.json();
         const result = resource.inputSchema.add.safeParse(body);
         if (!result.success) {
-          return c.json(
-            validationFail(c, 'Invalid input', result.error.format()),
-            400,
-          );
+          return c.json(validationFail(c, 'Invalid input', result.error.format()), 400);
         }
       }
 
@@ -147,20 +132,15 @@ export function createCrudRouter(
       // 字段白名单验证
       const allowInsertFields = resource.allowInsertFields || [];
       if (allowInsertFields.length === 0) {
-        return c.json(
-          validationFail(c, 'Insert not allowed: no fields configured'),
-          403,
-        );
+        return c.json(validationFail(c, 'Insert not allowed: no fields configured'), 403);
       }
 
       // 执行添加
-      const { data, error } = await executeAdd(sb, body, {
+      const { data, error } = await executeAdd(sb as any, body, {
         tableName,
         allowInsertFields,
         tenantField: resource.tenantField,
-        tenantId: resource.tenantField
-          ? getTenantId(c) || undefined
-          : undefined,
+        tenantId: resource.tenantField ? getTenantId(c) || undefined : undefined,
         returning: true,
       });
 
@@ -172,13 +152,10 @@ export function createCrudRouter(
         code: 0,
         message: 'Created',
         data,
-        traceId: c.get('truss_trace_id'),
+        traceId: c.get('truss_trace_id') as string,
       });
     } catch (e) {
-      return c.json(
-        fail(c, e instanceof Error ? e.message : 'Unknown error', 1001),
-        500,
-      );
+      return c.json(fail(c, e instanceof Error ? e.message : 'Unknown error', 1001), 500);
     }
   });
 
@@ -196,7 +173,7 @@ export function createCrudRouter(
       }
 
       // 执行删除
-      const { success, error } = await executeDelete(sb, id as string, {
+      const { success, error } = await executeDelete(sb as any, id as string, {
         tableName,
         softDeleteField: resource.softDelete?.enabled
           ? resource.softDelete.field || 'deleted_at'
@@ -210,13 +187,10 @@ export function createCrudRouter(
       return c.json({
         code: 0,
         message: 'Deleted',
-        traceId: c.get('truss_trace_id'),
+        traceId: c.get('truss_trace_id') as string,
       });
     } catch (e) {
-      return c.json(
-        fail(c, e instanceof Error ? e.message : 'Unknown error', 1001),
-        500,
-      );
+      return c.json(fail(c, e instanceof Error ? e.message : 'Unknown error', 1001), 500);
     }
   });
 
@@ -232,10 +206,7 @@ export function createCrudRouter(
         const body = await c.req.json();
         const result = resource.inputSchema.update.safeParse(body);
         if (!result.success) {
-          return c.json(
-            validationFail(c, 'Invalid input', result.error.format()),
-            400,
-          );
+          return c.json(validationFail(c, 'Invalid input', result.error.format()), 400);
         }
       }
 
@@ -249,14 +220,11 @@ export function createCrudRouter(
       // 字段白名单验证
       const allowUpdateFields = resource.allowUpdateFields || [];
       if (allowUpdateFields.length === 0) {
-        return c.json(
-          validationFail(c, 'Update not allowed: no fields configured'),
-          403,
-        );
+        return c.json(validationFail(c, 'Update not allowed: no fields configured'), 403);
       }
 
       // 执行更新
-      const { data, error } = await executeUpdate(sb, id as string, body, {
+      const { data, error } = await executeUpdate(sb as any, id as string, body, {
         tableName,
         allowUpdateFields,
         softDeleteField: resource.softDelete?.enabled
@@ -273,13 +241,10 @@ export function createCrudRouter(
         code: 0,
         message: 'Updated',
         data,
-        traceId: c.get('truss_trace_id'),
+        traceId: c.get('truss_trace_id') as string,
       });
     } catch (e) {
-      return c.json(
-        fail(c, e instanceof Error ? e.message : 'Unknown error', 1001),
-        500,
-      );
+      return c.json(fail(c, e instanceof Error ? e.message : 'Unknown error', 1001), 500);
     }
   });
 
@@ -296,7 +261,7 @@ export function createCrudRouter(
       }
 
       // 执行查询
-      const { data, error } = await executeInfo(sb, id, {
+      const { data, error } = await executeInfo(sb as any, id, {
         tableName,
         tenantField: resource.tenantField,
         softDeleteField: resource.softDelete?.enabled
@@ -316,13 +281,10 @@ export function createCrudRouter(
         code: 0,
         message: 'OK',
         data,
-        traceId: c.get('truss_trace_id'),
+        traceId: c.get('truss_trace_id') as string,
       });
     } catch (e) {
-      return c.json(
-        fail(c, e instanceof Error ? e.message : 'Unknown error', 1001),
-        500,
-      );
+      return c.json(fail(c, e instanceof Error ? e.message : 'Unknown error', 1001), 500);
     }
   });
 
@@ -343,7 +305,7 @@ export function createCrudRouter(
       });
 
       // 执行查询
-      const { data, error, pagination } = await executeList(sb, query, {
+      const { data, error, pagination } = await executeList(sb as any, query, {
         tableName,
         tenantField: resource.tenantField,
         serverFilters: resource.serverFilters,
@@ -360,13 +322,10 @@ export function createCrudRouter(
         code: 0,
         message: 'OK',
         data,
-        traceId: c.get('truss_trace_id'),
+        traceId: c.get('truss_trace_id') as string,
       });
     } catch (e) {
-      return c.json(
-        fail(c, e instanceof Error ? e.message : 'Unknown error', 1001),
-        500,
-      );
+      return c.json(fail(c, e instanceof Error ? e.message : 'Unknown error', 1001), 500);
     }
   });
 
@@ -389,7 +348,7 @@ export function createCrudRouter(
       });
 
       // 执行查询
-      const { data, error, pagination } = await executeList(sb, query, {
+      const { data, error, pagination } = await executeList(sb as any, query, {
         tableName,
         tenantField: resource.tenantField,
         serverFilters: resource.serverFilters,
@@ -410,10 +369,7 @@ export function createCrudRouter(
         traceId: c.get('truss_trace_id'),
       });
     } catch (e) {
-      return c.json(
-        fail(c, e instanceof Error ? e.message : 'Unknown error', 1001),
-        500,
-      );
+      return c.json(fail(c, e instanceof Error ? e.message : 'Unknown error', 1001), 500);
     }
   });
 }
@@ -428,7 +384,7 @@ export function createCrudRouter(
 export function createCrudResource(
   singular: string,
   tableName: string,
-  options?: Partial<CrudResourceConfig>,
+  options?: Partial<CrudResourceConfig>
 ): CrudResourceConfig {
   const plural = singular + 's';
 
@@ -438,18 +394,8 @@ export function createCrudResource(
     tableName,
     module: singular,
     permissionPrefix: singular,
-    allowFilterFields: [
-      'id',
-      'created_at',
-      'updated_at',
-      ...(options?.allowFilterFields || []),
-    ],
-    allowSortFields: [
-      'id',
-      'created_at',
-      'updated_at',
-      ...(options?.allowSortFields || []),
-    ],
+    allowFilterFields: ['id', 'created_at', 'updated_at', ...(options?.allowFilterFields || [])],
+    allowSortFields: ['id', 'created_at', 'updated_at', ...(options?.allowSortFields || [])],
     allowSelectFields: ['*'],
     ...options,
   };

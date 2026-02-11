@@ -31,8 +31,8 @@ export function parsePermissionKey(key: string): {
   }
 
   return {
-    module: parts[0],
-    resource: parts.slice(1, -1).join(':'),
+    module: parts[0] || '',
+    resource: parts.slice(1, -1).join(':') || '',
     action: parts[parts.length - 1] || '*',
   };
 }
@@ -46,12 +46,12 @@ export function derivePermissionKeyFromPath(path: string, method: string): Permi
     return null;
   }
 
-  const module = parts[0];
+  const module = parts[0] || '';
   // 如果 parts.length === 2，则 resource 为空字符串（单资源路径）
   // 如果 parts.length > 2，则 resource 为中间部分
-  const resource = parts.length > 2 ? parts.slice(1, -1).join(':') : parts[1];
+  const resource = parts.length > 2 ? parts.slice(1, -1).join(':') : parts[1] || '';
   // 如果最后一部分与模块/资源不同，则作为 action；否则使用 HTTP 方法映射
-  const lastPart = parts[parts.length - 1];
+  const lastPart = parts[parts.length - 1] || '';
   const action =
     lastPart !== module && lastPart !== resource
       ? mapHttpMethodToAction(lastPart)

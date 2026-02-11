@@ -209,28 +209,31 @@ export async function verifySchema(
   // =========================================================================
   // 检查 authorize 函数返回类型
   // =========================================================================
-  {
-    const { data, error } = await client
-      .rpc('authorize' as any, {
-        req_tenant_id: '00000000-0000-0000-0000-000000000000',
-        req_perm_key: 'test',
-      })
-      .then(r => ({ data: r.data, error: r.error }))
-      .catch((e: Error) => ({ data: null, error: e }));
+  let authorizeResult: { data: unknown; error: Error | null };
+  try {
+    const rpcResult = await client.rpc('authorize' as any, {
+      req_tenant_id: '00000000-0000-0000-0000-000000000000',
+      req_perm_key: 'test',
+    });
+    authorizeResult = { data: rpcResult.data, error: rpcResult.error };
+  } catch (e) {
+    authorizeResult = { data: null, error: e as Error };
+  }
 
-    if (error && !error.message.includes('does not exist')) {
-      warnings.push({
-        name: 'Function authorize returns correct type',
-        passed: false,
-        details: error.message,
-        suggestion: 'Check authorize function implementation',
-      });
-    } else {
-      checks.push({
-        name: 'Function authorize works',
-        passed: true,
-      });
-    }
+  const { data, error } = authorizeResult;
+
+  if (error && !error.message.includes('does not exist')) {
+    warnings.push({
+      name: 'Function authorize returns correct type',
+      passed: false,
+      details: error.message,
+      suggestion: 'Check authorize function implementation',
+    });
+  } else {
+    checks.push({
+      name: 'Function authorize works',
+      passed: true,
+    });
   }
 
   // =========================================================================

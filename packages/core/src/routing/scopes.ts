@@ -102,7 +102,7 @@ export function extractScopePath(
  * 作用域默认行为
  */
 export const SCOPE_BEHAVIOR: Record<
-  keyof typeof DEFAULT_SCOPES,
+  'admin' | 'app' | 'open' | 'webhooks',
   {
     requireAuth: boolean;
     requireTenant: boolean;
@@ -139,7 +139,7 @@ export const SCOPE_BEHAVIOR: Record<
 /**
  * 获取作用域的默认行为
  */
-export function getScopeBehavior(scope: keyof typeof DEFAULT_SCOPES) {
+export function getScopeBehavior(scope: 'admin' | 'app' | 'open' | 'webhooks') {
   return SCOPE_BEHAVIOR[scope];
 }
 
@@ -242,8 +242,8 @@ export function parseRoutePath(path: string): {
   }
 
   // 第一个部分是作用域
-  const scope = parts[0];
-  const resource = parts.slice(1, -1).join(':');
+  const scope = parts[0] || '';
+  const resource = parts.slice(1, -1).join(':') || '';
   const action = parts.length > 2 ? parts[parts.length - 1] : undefined;
 
   return { scope, resource, action };

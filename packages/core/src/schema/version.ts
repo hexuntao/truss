@@ -92,7 +92,7 @@ export const SCHEMA_MIGRATIONS = [
   {
     version: 1,
     name: 'Initial schema',
-    sqlFile: 'migrations/001_init.sql',
+    file: 'migrations/001_init.sql',
   },
 ] as const;
 
@@ -100,7 +100,7 @@ export const SCHEMA_MIGRATIONS = [
  * 获取迁移文件列表
  */
 export function getMigrationFiles(): Array<{ version: number; name: string; file: string }> {
-  return SCHEMA_MIGRATIONS;
+  return SCHEMA_MIGRATIONS.map(m => ({ version: m.version, name: m.name, file: m.file }));
 }
 
 /**
@@ -109,7 +109,8 @@ export function getMigrationFiles(): Array<{ version: number; name: string; file
 export function getMigrationFile(
   version: number
 ): { version: number; name: string; file: string } | null {
-  return SCHEMA_MIGRATIONS.find(m => m.version === version) || null;
+  const found = SCHEMA_MIGRATIONS.find(m => m.version === version);
+  return found ? { version: found.version, name: found.name, file: found.file } : null;
 }
 
 /**

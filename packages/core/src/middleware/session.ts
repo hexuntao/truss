@@ -30,8 +30,19 @@ export function createSupabaseCookieStore(c: Context): {
 
   return {
     getAll(): Array<{ name: string; value: string }> {
-      const cookies = c.req.cookie();
-      return Object.entries(cookies).map(([name, value]) => ({ name, value }));
+      const cookieHeader = c.req.header('Cookie') || '';
+      const result: Array<{ name: string; value: string }> = [];
+      if (cookieHeader) {
+        const pairs = cookieHeader.split(';');
+        for (const pair of pairs) {
+          const [name, ...valueParts] = pair.split('=');
+          const trimmedName = name?.trim();
+          if (trimmedName) {
+            result.push({ name: trimmedName, value: valueParts.join('=') || '' });
+          }
+        }
+      }
+      return result;
     },
     setAll(
       cookies: Array<{ name: string; value: string; options?: Record<string, unknown> }>
@@ -39,15 +50,38 @@ export function createSupabaseCookieStore(c: Context): {
       // 追加模式：不能覆盖已有的 Set-Cookie
       setCookieCalls.push(...cookies);
       for (const cookie of cookies) {
-        c.setCookie({
-          name: cookie.name,
-          value: cookie.value,
-          httpOnly: (cookie.options?.httpOnly as boolean) ?? true,
-          secure: (cookie.options?.secure as boolean) ?? process.env.NODE_ENV === 'production',
-          sameSite: (cookie.options?.sameSite as 'lax' | 'strict' | 'none') ?? 'lax',
-          path: (cookie.options?.path as string) ?? '/',
-          maxAge: cookie.options?.maxAge as number,
-        });
+        // 构建 Set-Cookie header 值
+        let cookieValue = `${cookie.name}=${cookie.value}`;
+        const opts = cookie.options;
+
+        if (opts?.path) {
+          cookieValue += `; Path=${opts.path}`;
+        } else {
+          cookieValue += '; Path=/';
+        }
+
+        if (opts?.maxAge) {
+          cookieValue += `; Max-Age=${opts.maxAge}`;
+        }
+
+        if (opts?.expires) {
+          cookieValue += `; Expires=${opts.expires}`;
+        }
+
+        const httpOnly = (opts?.httpOnly as boolean) ?? true;
+        if (httpOnly) {
+          cookieValue += '; HttpOnly';
+        }
+
+        const secure = (opts?.secure as boolean) ?? process.env.NODE_ENV === 'production';
+        if (secure) {
+          cookieValue += '; Secure';
+        }
+
+        const sameSite = (opts?.sameSite as 'lax' | 'strict' | 'none') ?? 'lax';
+        cookieValue += `; SameSite=${sameSite}`;
+
+        c.header('Set-Cookie', cookieValue);
       }
     },
   };
@@ -75,99 +109,96 @@ export interface SessionMiddlewareOptions {
 
 /**
  * 创建 Session 中间件
- *
- * 使用示例：
- * ```typescript
- * app.use('/*', createSessionMiddleware({
- *   supabaseUrl: process.env.SUPABASE_URL!,
- *   supabaseAnonKey: process.env.SUPABASE_ANON_KEY!,
- * }))
- * ```
  */
-export function createSessionMiddleware(opts: SessionMiddlewareOptions) {
-  return async function sessionMiddleware(c: Context, next: Next): Promise<void> {
-    // 创建 @supabase/ssr 兼容的 cookie 接口
-    const cookieStore = createSupabaseCookieStore(c);
+export function createSessionMiddleware(options: SessionMiddlewareOptions) {
+  const { supabaseUrl, supabaseAnonKey, cookieName, headerEnabled, cookieEnabled } = options;
 
-    // 创建 Supabase server client
-    const supabase = createServerClient(opts.supabaseUrl, opts.supabaseAnonKey, {
+  return async function sessionMiddleware(c: Context, next: Next): Promise<void> {
+    // 1. 解析 Authorization header（优先级更高）
+    const authHeader = c.req.header('Authorization');
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+
+    // 2. 创建 @supabase/ssr 客户端
+    const cookieStore = createSupabaseCookieStore(c);
+    const sb = createServerClient(supabaseUrl, supabaseAnonKey, {
       cookies: cookieStore,
-      global: {
-        headers:
-          opts.headerEnabled !== false
-            ? { Authorization: c.req.header('authorization') || '' }
-            : {},
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
       },
     });
 
-    // 解析 session
-    const {
-      data: { session },
-      error,
-    } = await supabase.auth.getSession();
+    // 3. 设置 context
+    c.set('truss_cookie_store', cookieStore);
+    c.set('truss_supabase', sb);
 
-    if (error) {
-      console.error('[session] Get session error:', error.message);
+    // 4. 解析 session
+    if (bearerToken) {
+      // 使用 Bearer token
+      const { data: userData, error } = await sb.auth.getUser(bearerToken);
+      if (!error && userData.user) {
+        c.set('truss_session', {
+          userId: userData.user.id,
+          isAuthenticated: true,
+          jwt: bearerToken,
+        });
+        await next();
+        return;
+      }
     }
 
-    // 构建 TrussSession
-    const trussSession: TrussSession | null = session
-      ? {
-          userId: session.user?.id || '',
-          jwt: session.access_token || '',
-          session: session,
-          user: session.user,
-          isAuthenticated: !!session.user,
-        }
-      : null;
+    // 从 cookie 恢复 session
+    const { data: sessionData, error } = await sb.auth.getSession();
 
-    // 注入上下文
-    c.set('truss_session', trussSession);
-    c.set('truss_cookie_store', cookieStore);
-    c.set('truss_supabase', supabase);
+    if (!error && sessionData.session) {
+      c.set('truss_session', {
+        userId: sessionData.session.user.id,
+        jwt: sessionData.session.access_token,
+        isAuthenticated: true,
+      });
+    } else {
+      c.set('truss_session', null);
+    }
 
     await next();
   };
 }
-
-// ============================================================================
-// Supabase 客户端创建（独立函数）
-// ============================================================================
-
-/**
- * 创建 Supabase server client（供其他模块使用）
- */
-export function createSupabaseServerClient(
-  supabaseUrl: string,
-  supabaseKey: string,
-  cookieStore: {
-    getAll(): Array<{ name: string; value: string }>;
-    setAll(
-      cookies: Array<{ name: string; value: string; options?: Record<string, unknown> }>
-    ): void;
-  },
-  options?: {
-    /** Authorization header 值 */
-    authorization?: string;
-  }
-) {
-  return createServerClient(supabaseUrl, supabaseKey, {
-    cookies: cookieStore,
-    global: {
-      headers: options?.authorization ? { Authorization: options.authorization } : {},
-    },
-  });
-}
-
-// ============================================================================
-// Session 工具函数
-// ============================================================================
 
 /**
  * 获取当前请求的 Session
  */
 export function getSession(c: Context): TrussSession | null {
   return c.get('truss_session') ?? null;
+}
+
+/**
+ * 获取当前请求的 CookieStore
+ */
+export function getCookieStore(c: Context): ReturnType<typeof createSupabaseCookieStore> | null {
+  return c.get('truss_cookie_store') ?? null;
+}
+
+/**
+ * 获取当前请求的 Supabase 客户端
+ */
+export function getSupabaseClient(c: Context): any {
+  return c.get('truss_supabase');
+}
+
+/**
+ * 获取当前 JWT
+ */
+export function getJwt(c: Context): string | null {
+  const session = getSession(c);
+  return session?.jwt ?? null;
+}
+
+/**
+ * 获取当前用户 ID
+ */
+export function getUserId(c: Context): string | null {
+  return getSession(c)?.userId ?? null;
 }
 
 /**
@@ -181,7 +212,7 @@ export function isAuthenticated(c: Context): boolean {
 /**
  * 检查是否未认证（抛出异常）
  */
-export function requireAuth(c: Context): asserts session is NonNullable<TrussSession> {
+export function requireAuth(c: Context): asserts c is Context & { session: TrussSession } {
   const session = getSession(c);
   if (!session?.isAuthenticated) {
     throw new Error('Unauthorized: Authentication required');
@@ -189,146 +220,27 @@ export function requireAuth(c: Context): asserts session is NonNullable<TrussSes
 }
 
 /**
- * 获取当前用户 ID
+ * 清除 Session Cookie
  */
-export function getUserId(c: Context): string | null {
-  return getSession(c)?.userId ?? null;
+export function clearSessionCookie(c: Context): void {
+  c.header('Set-Cookie', 'sb-access-token=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+  c.header('Set-Cookie', 'sb-refresh-token=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
 }
 
 /**
- * 获取当前 JWT
+ * 设置 Session Cookie（辅助函数）
  */
-export function getJwt(c: Context): string | null {
-  return getSession(c)?.jwt ?? null;
-}
-
-/**
- * 获取当前请求的 CookieStore
- */
-export function getCookieStore(c: Context): ReturnType<typeof createSupabaseCookieStore> | null {
-  return c.get('truss_cookie_store') ?? null;
-}
-
-/**
- * 获取当前请求的 Supabase 客户端（asUser）
- */
-export function getSupabaseClient(c: Context) {
-  const sb = c.get('truss_supabase');
-  if (!sb) {
-    throw new Error('Supabase client not initialized. Did you install sessionMiddleware?');
-  }
-  return sb;
-}
-
-/**
- * 设置 Session Cookie（便捷方法）
- */
-export function setSessionCookie(
-  c: Context,
-  accessToken: string,
-  refreshToken?: string,
-  options?: {
-    name?: string;
-    httpOnly?: boolean;
-    secure?: boolean;
-    sameSite?: 'lax' | 'strict' | 'none';
-    path?: string;
-    maxAgeAccess?: number;
-    maxAgeRefresh?: number;
-  }
-): void {
-  const cookieStore = getCookieStore(c);
-  if (!cookieStore) return;
-
-  const opts = options || {};
-  const cookieName = opts.name || 'sb-access-token';
-
-  const cookies: Array<{ name: string; value: string; options?: Record<string, unknown> }> = [
-    {
-      name: cookieName,
-      value: accessToken,
-      options: {
-        httpOnly: opts.httpOnly ?? true,
-        secure: opts.secure ?? process.env.NODE_ENV === 'production',
-        sameSite: opts.sameSite ?? 'lax',
-        path: opts.path ?? '/',
-        maxAge: opts.maxAgeAccess ?? 60 * 60 * 24 * 7, // 7 days
-      },
-    },
-  ];
-
+export function setSessionCookie(c: Context, accessToken: string, refreshToken?: string): void {
+  c.header('Set-Cookie', `sb-access-token=${accessToken}; Path=/; HttpOnly; Secure; SameSite=Lax`);
   if (refreshToken) {
-    cookies.push({
-      name: `${cookieName}-refresh`,
-      value: refreshToken,
-      options: {
-        httpOnly: opts.httpOnly ?? true,
-        secure: opts.secure ?? process.env.NODE_ENV === 'production',
-        sameSite: opts.sameSite ?? 'lax',
-        path: opts.path ?? '/',
-        maxAge: opts.maxAgeRefresh ?? 60 * 60 * 24 * 30, // 30 days
-      },
-    });
+    c.header(
+      'Set-Cookie',
+      `sb-refresh-token=${refreshToken}; Path=/; HttpOnly; Secure; SameSite=Lax`
+    );
   }
-
-  cookieStore.setAll(cookies);
 }
 
 /**
- * 清除 Session Cookie（便捷方法）
+ * CookieStore 类型定义
  */
-export function clearSessionCookie(
-  c: Context,
-  options?: {
-    name?: string;
-  }
-): void {
-  const cookieStore = getCookieStore(c);
-  if (!cookieStore) return;
-
-  const cookieName = options?.name || 'sb-access-token';
-
-  cookieStore.setAll([
-    { name: cookieName, value: '', options: { maxAge: 0 } },
-    { name: `${cookieName}-refresh`, value: '', options: { maxAge: 0 } },
-  ]);
-}
-
-/**
- * 刷新 Session（获取新 token）
- */
-export async function refreshSession(c: Context): Promise<TrussSession | null> {
-  const sb = getSupabaseClient(c);
-  const {
-    data: { session },
-    error,
-  } = await sb.auth.refreshSession();
-
-  if (error || !session) {
-    console.error('[session] Refresh error:', error?.message);
-    return null;
-  }
-
-  // 更新 cookie
-  setSessionCookie(c, session.access_token, session.refresh_token ?? undefined);
-
-  // 返回新的 session
-  return {
-    userId: session.user?.id || '',
-    jwt: session.access_token || '',
-    session: session,
-    user: session.user,
-    isAuthenticated: !!session.user,
-  };
-}
-
-/**
- * 登出
- */
-export async function logout(c: Context): Promise<void> {
-  const sb = getSupabaseClient(c);
-
-  await sb.auth.signOut();
-
-  clearSessionCookie(c);
-}
+export type CookieStore = ReturnType<typeof createSupabaseCookieStore>;

@@ -6,8 +6,6 @@
  * - 默认拒绝未白名单的字段
  */
 
-import type { z } from 'zod';
-
 // ============================================================================
 // 基础类型
 // ============================================================================
@@ -388,7 +386,7 @@ export class QueryOpBuilder {
     // 解析分页
     if (typeof params.page === 'string') {
       const page = parseInt(params.page, 10);
-      if (!isNaN(page)) {
+      if (!Number.isNaN(page)) {
         builder.paginate(page, params.size ? parseInt(params.size as string, 10) : undefined);
       }
     }

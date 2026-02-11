@@ -310,7 +310,9 @@ export function formatContractResult(result: ContractValidationResult): string {
   lines.push('Schema Contract Validation');
   lines.push('='.repeat(50));
   lines.push(`Status: ${result.passed ? 'PASSED' : 'FAILED'}`);
-  lines.push(`Passed: ${result.passedChecks.length}/${result.checks.length}`);
+  lines.push(
+    `Passed: ${result.passedChecks.length}/${result.passedChecks.length + result.failedChecks.length}`
+  );
   lines.push('');
 
   if (result.failedChecks.length > 0) {

@@ -4,8 +4,7 @@
  * 从 HTTP 请求参数解析 QueryOp
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { FieldWhitelist, QueryOp, SortDirection, SortField } from './types';
+import type { FieldWhitelist, QueryOp, SortDirection } from './types';
 
 // ============================================================================
 // 解析选项
@@ -153,12 +152,12 @@ export function parseQueryOp(params: Record<string, unknown>, options: ParseOpti
   // 排序
   // ============================================================================
   if (params.orderBy) {
-    const orderBy = params.orderBy as string;
+    const orderBy = String(params.orderBy);
     const parts = orderBy.split(':');
     const field = parts[0];
     const direction = (parts[1] as SortDirection) || defaultSortDirection;
 
-    if (sortSet.has(field)) {
+    if (field && sortSet.has(field)) {
       result.orderBy = [{ field, direction }];
     }
   }
@@ -188,13 +187,14 @@ export function parseQueryOp(params: Record<string, unknown>, options: ParseOpti
   const page = parseInt(params.page as string, 10);
   const size = parseInt(params.size as string, 10);
 
-  if (!isNaN(page) && page > 0) {
+  if (!Number.isNaN(page) && page > 0) {
     result.page = page;
   } else {
     result.page = 1;
   }
 
-  const effectiveSize = !isNaN(size) && size > 0 ? Math.min(size, maxPageSize) : defaultPageSize;
+  const effectiveSize =
+    !Number.isNaN(size) && size > 0 ? Math.min(size, maxPageSize) : defaultPageSize;
 
   result.size = effectiveSize;
 
@@ -213,8 +213,12 @@ export function parseRelationParams(
 
   for (const [key, value] of Object.entries(params)) {
     if (key.startsWith(`${prefix}_`)) {
-      const relationName = key.slice(prefix.length + 1).split('_')[0];
-      const relationParams = {
+      const sliced = key.slice(prefix.length + 1);
+      if (!sliced) continue;
+      const parts = sliced.split('_');
+      const relationName = parts[0];
+      if (!relationName) continue;
+      const relationParams: Record<string, unknown> = {
         ...params,
         [key.replace(`${prefix}_${relationName}_`, '')]: value,
       };
@@ -258,11 +262,30 @@ export function safeParseQueryOp(
   options: ParseOptions = {}
 ): QueryOp {
   // 添加敏感字段过滤到 select 白名单
-  const selectFields = options.allowedSelectFields || [];
-  const safeSelectFields =
-    typeof selectFields === 'string'
-      ? selectFields.split(',').filter(f => !isSensitiveField(f))
-      : Array.from(selectFields).filter(f => !isSensitiveField(f));
+  const selectFieldsRaw = options.allowedSelectFields;
+  const selectFields: string[] = [];
+
+  if (selectFieldsRaw !== undefined) {
+    if (typeof selectFieldsRaw === 'string' && selectFieldsRaw) {
+      const parts = String(selectFieldsRaw).split(',');
+      for (const part of parts) {
+        const trimmed = part.trim();
+        if (trimmed) {
+          selectFields.push(trimmed);
+        }
+      }
+    } else if (selectFieldsRaw instanceof Set) {
+      for (const item of selectFieldsRaw) {
+        selectFields.push(String(item));
+      }
+    } else {
+      for (const item of selectFieldsRaw) {
+        selectFields.push(String(item));
+      }
+    }
+  }
+
+  const safeSelectFields = selectFields.filter(f => !isSensitiveField(f));
 
   return parseQueryOp(params, {
     ...options,

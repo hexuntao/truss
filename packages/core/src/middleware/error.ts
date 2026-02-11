@@ -12,7 +12,7 @@
  */
 
 import type { Context, Next } from 'hono';
-import type { ERR_CODE, ErrCode, TrussResponse } from '../config/types';
+import type { ErrCode, TrussResponse } from '../config/types';
 import { getOrCreateTraceId } from './traceId';
 
 // ============================================================================
@@ -143,7 +143,8 @@ export function createErrorMiddleware(options?: {
         error.traceId = traceId;
         logger(error, traceId);
 
-        c.status(error.code >= 1000 && error.code < 1100 ? error.code : 400);
+        const statusCode = error.code >= 1000 && error.code < 1100 ? error.code : 400;
+        c.status(statusCode as 400);
         c.json(fail(c, error.message, error.code, error.data));
       } else if (error instanceof Error) {
         // 未知错误

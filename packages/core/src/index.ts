@@ -9,24 +9,78 @@
 
 export const VERSION = '0.1.0';
 
-// 配置与类型
-export * from './config/types';
-export * from './context/build';
-// Context
-export * from './context/types';
+// 配置与类型（使用显式导出避免重复导出冲突）
+export type {
+  AuditConfig,
+  CookieConfig,
+  CoreOptions,
+  CrudAction,
+  ERR_CODE,
+  ErrCode,
+  ModuleRegistry,
+  OpenAPIConfig,
+  OpenAPIExtension,
+  PaginationParams,
+  PaginationResult,
+  PermissionConfig,
+  PermissionKey,
+  ResourceDefinition,
+  ROUTE_TAGS,
+  RouteMeta,
+  RouteTag,
+  SchemaConfig,
+  ScopeConfig,
+  SeedDefinition,
+  TableName,
+  TenantConfig,
+  TrussContext,
+  TrussResponse,
+  TrussSession,
+  TrussSupabaseFactory,
+  TrussTenant,
+} from './config/types';
+
+// Context 构建器
+export { buildContext, createSupabaseCookieAdapter, createSupabaseFactory } from './context/build';
+
+// Context 类型（仅类型，避免与 config/types 重复导出）
+export type {
+  ContextBuilderOptions,
+  CookieItem,
+  CookieOptions,
+  CookieStore,
+  ErrorResponseOptions,
+  HonoCookieAdapter,
+  InMemoryCookieStore,
+  MockSupabaseOptions,
+  NonceCache,
+  NonceCacheEntry,
+  ServerClientCreator,
+  ServiceRoleGuardConfig,
+  ServiceRoleUsageRecord,
+  SetCookieItem,
+  SupabaseFactoryOptions,
+} from './context/types';
+
 // CRUD
 export * from './crud';
 export * from './eps';
+
 // Middleware
 export * from './middleware';
+
 // OpenAPI & EPS
 export * from './openapi';
+
 // Routing
 export * from './routing';
+
 // Schema
 export * from './schema';
+
 // Security
 export * from './security';
+
 // Service
 export * from './service';
 

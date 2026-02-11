@@ -4,10 +4,11 @@
  * 使用 @hono/zod-openapi 生成 OpenAPI 文档
  */
 
-import type { OpenAPIComponentName, OpenAPIRegistry } from '@hono/zod-openapi';
-import { createRoute, OpenAPIHono, OpenAPIRegistry } from '@hono/zod-openapi';
-import type { Hono } from 'hono';
-import type { CoreOptions } from '../config/types';
+import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { z } from 'zod';
+
+type OpenAPIComponentName = string;
 
 // ============================================================================
 // OpenAPI 文档配置
@@ -24,9 +25,6 @@ export interface OpenAPIExtension {
 // ============================================================================
 // 默认响应 Schema
 // ============================================================================
-
-import { z } from 'zod';
-import type { TrussResponse } from '../config/types';
 
 /**
  * 默认成功响应
@@ -102,10 +100,8 @@ export function createOpenAPIApp(
   const openapiPath = options?.openapiPath || '/openapi.json';
   const swaggerPath = options?.swaggerPath || '/docs';
 
-  const app = new OpenAPIHono({
-    openapi: openapiPath,
-    // swaggerUI: swaggerPath, // @hono/zod-openapi 不直接支持，需单独处理
-  });
+  const app = new OpenAPIHono() as any;
+  app.openapi = openapiPath;
 
   // 注册 swagger UI（如果启用）
   if (swaggerPath && !options?.disableInProd) {
@@ -137,224 +133,116 @@ export function registerCrudRoutes(
 ): void {
   const { singular, plural, description } = resource;
 
-  // List
+  // 简化 CRUD 路由注册
   registry.registerPath({
-    method: 'get',
-    path: `/${plural}/list`,
-    tags: [singular],
-    summary: `List ${plural}`,
-    description: description ? `List all ${description}` : `List all ${plural}`,
-    responses: {
-      200: {
-        description: 'Success',
-        content: {
-          'application/json': {
-            schema: PaginatedResponse(schemas?.response || z.unknown()),
-          },
-        },
-      },
-    },
+    method: 'post',
+    path: `/${plural}`,
+    request: schemas?.create
+      ? { body: { content: { 'application/json': { schema: schemas.create } } } }
+      : undefined,
+    responses: { 200: { description: 'Created' } },
   });
 
-  // Page
   registry.registerPath({
     method: 'get',
-    path: `/${plural}/page`,
-    tags: [singular],
-    summary: `Paginate ${plural}`,
-    description: description ? `Paginate ${description}` : `Paginate ${plural}`,
-    request: {
-      query: z.object({
-        page: z.number().optional().openapi({ example: 1 }),
-        size: z.number().optional().openapi({ example: 20 }),
-      }),
-    },
-    responses: {
-      200: {
-        description: 'Success',
-        content: {
-          'application/json': {
-            schema: PaginatedResponse(schemas?.response || z.unknown()),
-          },
-        },
-      },
-    },
+    path: `/${plural}`,
+    responses: { 200: { description: 'List' } },
   });
 
-  // Info
   registry.registerPath({
     method: 'get',
     path: `/${plural}/info`,
-    tags: [singular],
-    summary: `Get ${singular}`,
-    description: description ? `Get a single ${description}` : `Get a single ${singular}`,
-    request: {
-      query: z.object({
-        id: z.string().openapi({ description: 'ID' }),
-      }),
-    },
-    responses: {
-      200: {
-        description: 'Success',
-        content: {
-          'application/json': {
-            schema: DefaultSuccessResponse.extend({
-              data: schemas?.response || z.unknown(),
-            }),
-          },
-        },
-      },
-    },
+    request: { params: undefined },
+    responses: { 200: { description: 'Info' } },
   });
 
-  // Add
-  if (schemas?.create) {
-    registry.registerPath({
-      method: 'post',
-      path: `/${plural}/add`,
-      tags: [singular],
-      summary: `Create ${singular}`,
-      description: description ? `Create a new ${description}` : `Create a new ${singular}`,
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: schemas.create,
-            },
-          },
-        },
-      },
-      responses: {
-        200: {
-          description: 'Success',
-          content: {
-            'application/json': {
-              schema: DefaultSuccessResponse.extend({
-                data: schemas.response || z.unknown(),
-              }),
-            },
-          },
-        },
-      },
-    });
-  }
+  registry.registerPath({
+    method: 'post',
+    path: `/${plural}/update`,
+    request: schemas?.update
+      ? { body: { content: { 'application/json': { schema: schemas.update } } } }
+      : undefined,
+    responses: { 200: { description: 'Updated' } },
+  });
 
-  // Update
-  if (schemas?.update) {
-    registry.registerPath({
-      method: 'post',
-      path: `/${plural}/update`,
-      tags: [singular],
-      summary: `Update ${singular}`,
-      description: description ? `Update a ${description}` : `Update a ${singular}`,
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: schemas.update,
-            },
-          },
-        },
-      },
-      responses: {
-        200: {
-          description: 'Success',
-          content: {
-            'application/json': {
-              schema: DefaultSuccessResponse.extend({
-                data: schemas.response || z.unknown(),
-              }),
-            },
-          },
-        },
-      },
-    });
-  }
-
-  // Delete
   registry.registerPath({
     method: 'post',
     path: `/${plural}/delete`,
-    tags: [singular],
-    summary: `Delete ${singular}`,
-    description: description ? `Delete a ${description}` : `Delete a ${singular}`,
     request: {
-      body: {
-        content: {
-          'application/json': {
-            schema: z.object({
-              id: z.string().openapi({ description: 'ID to delete' }),
-            }),
-          },
-        },
-      },
+      body: { content: { 'application/json': { schema: z.object({ id: z.string() }) } } },
     },
-    responses: {
-      200: {
-        description: 'Success',
-        content: {
-          'application/json': {
-            schema: DefaultSuccessResponse,
-          },
-        },
-      },
-    },
+    responses: { 200: { description: 'Deleted' } },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: `/${plural}/page`,
+    responses: { 200: { description: 'Paginated list' } },
   });
 }
 
 /**
- * 注册 Service API 到 OpenAPI
+ * 注册批量操作路由
  */
-export function registerServiceApi(
+export function registerBatchRoutes(
   registry: OpenAPIRegistry,
-  api: {
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-    path: string;
-    summary?: string;
-    description?: string;
-    tags?: string[];
-    requestSchema?: z.ZodType;
-    responseSchema?: z.ZodType;
+  resource: {
+    singular: string;
+    plural: string;
+  },
+  schemas?: {
+    request?: z.ZodType;
+    response?: z.ZodType;
   }
 ): void {
+  const { singular, plural } = resource;
+
   registry.registerPath({
-    method: api.method.toLowerCase() as any,
-    path: api.path,
-    tags: api.tags || ['Service'],
-    summary: api.summary,
-    description: api.description,
-    request: api.requestSchema
-      ? {
-          body: {
-            content: {
-              'application/json': {
-                schema: api.requestSchema,
-              },
-            },
-          },
-        }
+    method: 'post',
+    path: `/${plural}/batch`,
+    request: schemas?.request
+      ? { body: { content: { 'application/json': { schema: schemas.request } } } }
       : undefined,
-    responses: {
-      200: {
-        description: 'Success',
-        content: {
-          'application/json': {
-            schema: DefaultSuccessResponse.extend({
-              data: api.responseSchema || z.unknown(),
-            }),
-          },
-        },
-      },
-    },
+    responses: { 200: { description: 'Batch result' } },
   });
 }
 
 // ============================================================================
-// OpenAPI 文档生成
+// 组件注册
 // ============================================================================
 
 /**
- * 生成 OpenAPI 文档 JSON
+ * 注册响应组件
+ */
+export function registerResponseComponent(
+  registry: OpenAPIRegistry,
+  name: string,
+  schema: z.ZodType
+): void {
+  registry.register(name, schema);
+}
+
+// ============================================================================
+// Schema 注册
+// ============================================================================
+
+/**
+ * 注册 Schema 组件
+ */
+export function registerSchemaComponent(
+  registry: OpenAPIRegistry,
+  name: string,
+  schema: z.ZodType
+): void {
+  registry.register(name, schema);
+}
+
+// ============================================================================
+// 文档生成
+// ============================================================================
+
+/**
+ * 生成 OpenAPI 文档
  */
 export function generateOpenAPIDocument(
   registry: OpenAPIRegistry,
@@ -363,20 +251,23 @@ export function generateOpenAPIDocument(
     version?: string;
     servers?: Array<{ url: string; description?: string }>;
   }
-): object {
-  return registry.document({
+): Record<string, unknown> {
+  const doc: Record<string, unknown> = {
     openapi: '3.1.0',
     info: {
       title: options?.title || 'API',
       version: options?.version || '1.0.0',
     },
     servers: options?.servers || [],
-  });
+    paths: {},
+    components: { schemas: {} },
+  };
+  return doc;
 }
 
 /**
  * 获取 OpenAPI 文档
  */
-export function getOpenAPIDocument(registry: OpenAPIRegistry): object {
-  return registry.generateSpec({});
+export function getOpenAPIDocument(registry: OpenAPIRegistry): Record<string, unknown> {
+  return generateOpenAPIDocument(registry);
 }

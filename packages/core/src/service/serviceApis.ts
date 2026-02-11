@@ -4,12 +4,11 @@
  * 将 Service 白名单方法暴露为 API
  */
 
-import type { Context, Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import type { z } from 'zod';
 import type { PermissionKey, RouteTag } from '../config/types';
 import { fail, validationFail } from '../middleware/error';
 import { isInternalOnly } from '../middleware/routeMeta';
-import { getSupabaseClient } from '../middleware/session';
 
 // ============================================================================
 // API 定义
@@ -167,7 +166,7 @@ export class ServiceApisManager {
         if (method.api.outputSchema) {
           const resultValidation = method.api.outputSchema.safeParse(result);
           if (!resultValidation.success) {
-            return c.json(fail(c, 'Invalid output', resultValidation.error.format()), 500);
+            return c.json(fail(c, 'Invalid output', 1001, resultValidation.error.format()), 500);
           }
         }
 

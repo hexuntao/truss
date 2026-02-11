@@ -118,7 +118,6 @@ const Carousel = React.forwardRef<
         canScrollNext,
       }}
     >
-      {/** biome-ignore lint/a11y/useSemanticElements: biomejs is fucking wrong */}
       <div
         ref={ref}
         onKeyDownCapture={handleKeyDown}

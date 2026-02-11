@@ -7,9 +7,8 @@
 import type { Context, Next } from 'hono';
 import type { CoreOptions, TrussTenant } from '../config/types';
 import { resolveTenant } from '../context/build';
-import { fail, throwFail } from './error';
+import { fail } from './error';
 import { getCookieStore, getSession } from './session';
-import { getOrCreateTraceId } from './traceId';
 
 // ============================================================================
 // Tenant 中间件工厂
@@ -27,7 +26,8 @@ export function createTenantMiddleware(opts: CoreOptions) {
     }
 
     // 解析 Tenant
-    const tenant = await resolveTenant(opts, c.req.header(), session);
+    const headers = c.req.header();
+    const tenant = await resolveTenant(opts, headers, session);
 
     // 注入上下文
     c.set('truss_tenant', tenant);
@@ -54,7 +54,7 @@ export function hasValidTenant(c: Context): boolean {
 /**
  * 检查租户是否缺失
  */
-export function requireTenant(c: Context): asserts tenant is NonNullable<TrussTenant> {
+export function requireTenant(c: Context): asserts c is Context & { tenant: TrussTenant } {
   const tenant = getTenant(c);
   if (!tenant?.isValid) {
     throw fail(c, 'Tenant required', 1001);
@@ -95,7 +95,7 @@ export async function verifyTenantMembership(
     throw new Error('Supabase client not initialized');
   }
 
-  const client = sb.asUser();
+  const client = (sb as any).asUser();
 
   const { data, error } = await client
     .from('memberships')
@@ -126,7 +126,7 @@ export async function getUserTenantRoles(
     throw new Error('Supabase client not initialized');
   }
 
-  const client = sb.asUser();
+  const client = (sb as any).asUser();
 
   const { data, error } = await client
     .from('user_roles')
@@ -139,7 +139,7 @@ export async function getUserTenantRoles(
     return [];
   }
 
-  return (data?.map(d => d.roles?.key).filter(Boolean) as string[]) ?? [];
+  return (data?.map((d: any) => d.roles?.key).filter(Boolean) as string[]) ?? [];
 }
 
 /**

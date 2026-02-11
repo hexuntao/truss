@@ -177,7 +177,7 @@ function parseJwtPayload(token: string): Record<string, unknown> | null {
  */
 export async function resolveTenant(
   opts: CoreOptions,
-  headers: Headers,
+  headers: Record<string, string>,
   session: TrussSession | null
 ): Promise<TrussTenant | null> {
   const tenantConfig = opts.tenant || {};
@@ -188,7 +188,7 @@ export async function resolveTenant(
 
   switch (source) {
     case 'header': {
-      tenantId = headers.get(headerName) || undefined;
+      tenantId = headers[headerName] || undefined;
       break;
     }
     case 'app_metadata': {
@@ -207,8 +207,9 @@ export async function resolveTenant(
       // 需要查询 memberships 表，不在这里处理
       break;
     case 'subdomain': {
-      const host = headers.get('host') || '';
-      const subdomain = host.split('.')[0];
+      const host = headers.host || '';
+      const parts = host.split('.');
+      const subdomain = parts[0] || '';
       if (subdomain && subdomain !== 'www' && subdomain !== 'app') {
         tenantId = subdomain;
       }
@@ -427,8 +428,12 @@ export async function buildContext(
   // 1. 解析 Session
   const session = await resolveSession(opts, headers, options.cookieStore);
 
-  // 2. 解析 Tenant
-  const tenant = await resolveTenant(opts, headers, session);
+  // 2. 解析 Tenant - convert Headers to Record<string, string>
+  const headersRecord: Record<string, string> = {};
+  for (const [key, value] of headers.entries()) {
+    headersRecord[key] = value;
+  }
+  const tenant = await resolveTenant(opts, headersRecord, session);
 
   // 3. 解析 RouteMeta
   const routeMeta = resolveRouteMeta(path, method);

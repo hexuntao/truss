@@ -4,8 +4,8 @@
  * 将 QueryOp 应用于 Supabase 查询
  */
 
-import type { QueryBuilder, SupabaseClient } from '@supabase/supabase-js';
-import type { QueryOp, SortField } from './types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { QueryOp } from './types';
 
 // ============================================================================
 // 应用选项
@@ -36,8 +36,8 @@ export function applyQueryOp<T>(
   client: SupabaseClient<T>,
   query: QueryOp,
   options: ApplyOptions
-): QueryBuilder {
-  let queryBuilder = client.from(options.tableName) as unknown as QueryBuilder;
+): any {
+  let queryBuilder = client.from(options.tableName) as any;
 
   // ============================================================================
   // 关键字搜索（多字段 OR ilike）
@@ -234,10 +234,9 @@ export async function executeInfo<T>(
   data: T | null;
   error: Error | null;
 }> {
-  let queryBuilder = client
-    .from(options.tableName)
-    .select('*')
-    .eq('id', id) as unknown as QueryBuilder;
+  let queryBuilder: any = client.from(options.tableName);
+  queryBuilder = queryBuilder.select('*');
+  queryBuilder = queryBuilder.eq('id', id);
 
   // 软删除过滤
   if (options.softDeleteField) {
@@ -289,10 +288,9 @@ export async function executeUpdate<T>(
     return { data: null, error: new Error('No allowed fields to update') };
   }
 
-  let queryBuilder = client
-    .from(options.tableName)
-    .update(allowedUpdates)
-    .eq('id', id) as unknown as QueryBuilder;
+  let queryBuilder: any = client.from(options.tableName);
+  queryBuilder = queryBuilder.update(allowedUpdates);
+  queryBuilder = queryBuilder.eq('id', id);
 
   // 软删除过滤
   if (options.softDeleteField) {
@@ -330,19 +328,20 @@ export async function executeDelete<T>(
   success: boolean;
   error: Error | null;
 }> {
-  let queryBuilder: QueryBuilder;
+  let queryBuilder: any;
 
   if (options.softDeleteField && !options.permanent) {
     // 软删除
-    queryBuilder = client
-      .from(options.tableName)
-      .update({
-        [options.softDeleteField]: new Date().toISOString(),
-      })
-      .eq('id', id) as unknown as QueryBuilder;
+    queryBuilder = client.from(options.tableName);
+    queryBuilder = queryBuilder.update({
+      [options.softDeleteField]: new Date().toISOString(),
+    });
+    queryBuilder = queryBuilder.eq('id', id);
   } else {
     // 永久删除
-    queryBuilder = client.from(options.tableName).delete().eq('id', id) as unknown as QueryBuilder;
+    queryBuilder = client.from(options.tableName);
+    queryBuilder = queryBuilder.delete();
+    queryBuilder = queryBuilder.eq('id', id);
   }
 
   const { error } = await queryBuilder;
@@ -392,9 +391,8 @@ export async function executeAdd<T>(
   allowedRecord.created_at = new Date().toISOString();
   allowedRecord.updated_at = new Date().toISOString();
 
-  const queryBuilder = client
-    .from(options.tableName)
-    .insert(allowedRecord) as unknown as QueryBuilder;
+  const queryBuilder: any = client.from(options.tableName);
+  queryBuilder.insert(allowedRecord);
 
   if (options.returning) {
     const { data, error } = await queryBuilder.select().maybeSingle();
