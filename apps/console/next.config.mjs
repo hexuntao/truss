@@ -5,18 +5,18 @@ import bundleAnalyzer from '@next/bundle-analyzer';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const withBundleAnalyzer = bundleAnalyzer({
-	enabled: process.env.ANALYZE === 'true',
+  enabled: process.env.ANALYZE === 'true',
 });
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-	reactStrictMode: true,
-	output: process.env.IS_DOCKER ? 'standalone' : undefined,
-	transpilePackages: ['@truss/ui'],
-	outputFileTracingRoot: path.join(__dirname, '../../'),
-	experimental: {
-		optimizePackageImports: ['lucide-react'],
-	},
+  reactStrictMode: true,
+  output: process.env.IS_DOCKER ? 'standalone' : undefined,
+  transpilePackages: ['@truss/ui'],
+  outputFileTracingRoot: path.join(__dirname, '../../'),
+  experimental: {
+    optimizePackageImports: ['lucide-react'],
+  },
 };
 
 export default withBundleAnalyzer(nextConfig);

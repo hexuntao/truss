@@ -1,20 +1,20 @@
 {
-	"$schema": "https://ui.shadcn.com/schema.json",
-	"style": "default",
-	"rsc": true,
-	"tsx": true,
-	"tailwind": {
-		"config": "",
-		"css": "src/globals.css",
-		"baseColor": "zinc",
-		"cssVariables": true,
-		"prefix": ""
-	},
-	"aliases": {
-		"components": "@truss/ui/components",
-		"utils": "@truss/ui/lib/utils",
-		"hooks": "@truss/ui/hooks",
-		"lib": "@truss/ui/lib",
-		"ui": "@truss/ui/components"
-	}
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "default",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/globals.css",
+    "baseColor": "zinc",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "aliases": {
+    "components": "@truss/ui/components",
+    "utils": "@truss/ui/lib/utils",
+    "hooks": "@truss/ui/hooks",
+    "lib": "@truss/ui/lib",
+    "ui": "@truss/ui/components"
+  }
 }
