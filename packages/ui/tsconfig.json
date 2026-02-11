@@ -1,0 +1,12 @@
+{
+	"extends": "@truss/typescript-config/react-library.json",
+	"compilerOptions": {
+		"esModuleInterop": true,
+		"baseUrl": ".",
+		"paths": {
+			"@truss/ui/*": ["./src/*"]
+		}
+	},
+	"include": ["src"],
+	"exclude": ["node_modules"]
+}

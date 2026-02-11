@@ -1,0 +1,41 @@
+{
+	"name": "truss",
+	"version": "0.1.0",
+	"private": true,
+	"scripts": {
+		"dev": "turbo dev",
+		"build": "turbo build",
+		"start": "turbo start",
+		"clean": "turbo run clean && rm -rf node_modules",
+		"format": "biome format --write .",
+		"lint": "biome check .",
+		"lint:fix": "biome check . --write",
+		"lint:ci": "biome check --line-ending=lf --css-parse-tailwind-directives=true .",
+		"check-types": "turbo check-types"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.3.14",
+		"@biomejs/cli-darwin-arm64": "2.3.14",
+		"turbo": "^2.8.5",
+		"turbo-darwin-arm64": "^2.8.5",
+		"typescript": "^5.9.3"
+	},
+	"packageManager": "pnpm@10.24.0",
+	"engines": {
+		"node": ">=22.22.0"
+	},
+	"volta": {
+		"node": "22.22.0",
+		"pnpm": "10.24.0"
+	},
+	"overrides": {
+		"turbo": {
+			"cpu": [
+				"arm64"
+			],
+			"os": [
+				"darwin"
+			]
+		}
+	}
+}
