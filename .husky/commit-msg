@@ -1,0 +1,25 @@
+
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# 简单的 commit message 格式检查
+commit_msg=$(cat "$1")
+
+# 检查是否符合 conventional commits 格式
+if ! echo "$commit_msg" | grep -qE "^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?: .+"; then
+  echo "❌ Commit message 格式错误！"
+  echo ""
+  echo "正确格式: <type>(<scope>): <description>"
+  echo ""
+  echo "类型 (type):"
+  echo "  feat     - 新功能"
+  echo "  fix      - Bug 修复"
+  echo "  docs     - 文档更新"
+  echo "  style    - 代码格式"
+  echo "  refactor - 重构"
+  echo "  test     - 测试相关"
+  echo "  chore    - 构建/工具"
+  echo ""
+  echo "示例: feat(core): add permission caching"
+  exit 1
+fi

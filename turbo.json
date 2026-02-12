@@ -1,28 +1,48 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "ui": "stream",
+  "globalDependencies": ["**/.env.*local"],
+  "globalEnv": [
+    "NODE_ENV",
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**"]
-    },
-    "check-types": {
-      "dependsOn": ["^check-types"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "dev": {
       "cache": false,
       "persistent": true
     },
-    "start": {
+    "test": {
       "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "test/**"],
+      "outputs": ["coverage/**"]
+    },
+    "test:watch": {
       "cache": false,
       "persistent": true
     },
-    "//#format": { "cache": false },
-    "//#lint": {},
-    "//#lint:fix": { "cache": false }
-  },
-  "globalDependencies": ["package.json", "pnpm-lock.yaml"],
-  "globalEnv": ["NODE_ENV", "TURBO_TELEMETRY_DISABLED", "NEXT_TELEMETRY_DISABLED", "DO_NOT_TRACK"]
+    "test:coverage": {
+      "dependsOn": ["build"],
+      "outputs": ["coverage/**"]
+    },
+    "lint": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".eslintrc*", "eslint.config.*"]
+    },
+    "lint:fix": {
+      "cache": false
+    },
+    "check-types": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "tsconfig.json"]
+    },
+    "clean": {
+      "cache": false
+    }
+  }
 }
