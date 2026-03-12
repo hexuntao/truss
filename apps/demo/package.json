@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.0.0",
-    "@hono/node-server": "^1.0.0",
+    "@hono/node-server": "^1.19.11",
     "@hono/zod-openapi": "^0.1.0",
     "@truss/core": "workspace:*",
     "hono": "^4.6.0",
