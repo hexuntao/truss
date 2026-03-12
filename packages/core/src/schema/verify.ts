@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  EXPECTED_SCHEMA_VERSION,
-  MIN_SCHEMA_VERSION,
-  compareSchemaVersion,
-  formatVersionMessage,
-} from './version.js';
 import { coreFail } from '../errors/helpers.js';
+import {
+  compareSchemaVersion,
+  EXPECTED_SCHEMA_VERSION,
+  formatVersionMessage,
+  MIN_SCHEMA_VERSION,
+} from './version.js';
 
 /**
  * Schema 验证结果
@@ -63,9 +63,7 @@ const RLS_REQUIRED_TABLES = [
  *
  * ⚠️ 此方法需要 service role 权限
  */
-export async function verifySchema(
-  client: SupabaseClient,
-): Promise<SchemaVerifyResult> {
+export async function verifySchema(client: SupabaseClient): Promise<SchemaVerifyResult> {
   const checks: SchemaCheck[] = [];
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -146,18 +144,13 @@ export async function verifySchema(
 
   // 3. 检查 RLS 状态
   try {
-    const { data: rlsData, error: rlsError } = await client.rpc(
-      'check_rls_enabled',
-      {
-        table_names: RLS_REQUIRED_TABLES,
-      },
-    );
+    const { data: rlsData, error: rlsError } = await client.rpc('check_rls_enabled', {
+      table_names: RLS_REQUIRED_TABLES,
+    });
 
     if (rlsError) {
       // 如果 RPC 不存在，尝试直接查询
-      warnings.push(
-        'check_rls_enabled RPC not found. RLS verification skipped.',
-      );
+      warnings.push('check_rls_enabled RPC not found. RLS verification skipped.');
     } else if (Array.isArray(rlsData)) {
       for (const row of rlsData) {
         const passed = row.rls_enabled === true;
@@ -176,9 +169,7 @@ export async function verifySchema(
     }
   } catch {
     // RLS 检查失败不阻止启动，但记录警告
-    warnings.push(
-      'Could not verify RLS status. Ensure RLS is enabled manually.',
-    );
+    warnings.push('Could not verify RLS status. Ensure RLS is enabled manually.');
   }
 
   // 4. 检查 authorize 函数
@@ -256,9 +247,7 @@ export async function verifySchema(
 /**
  * 验证 Schema 并在失败时抛出错误
  */
-export async function verifySchemaOrFail(
-  client: SupabaseClient,
-): Promise<void> {
+export async function verifySchemaOrFail(client: SupabaseClient): Promise<void> {
   const result = await verifySchema(client);
 
   if (!result.valid) {
@@ -278,7 +267,7 @@ export async function verifySchemaOrFail(
     });
   }
 }
-     checks: result.checks,
-    });
-  }
+checks: result.checks,
+})
+}
 }

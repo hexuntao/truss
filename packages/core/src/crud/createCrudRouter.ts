@@ -41,8 +41,7 @@ export interface CrudRouterOptions {
   /** 新增前钩子 */
   beforeAdd?: (
     ctx: Context<{ Variables: CoreContextVariables }>,
-    data: Record<string, unknown>
-  ) => Promise<Record<string, unk,
+    data: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>;
   /** 新增后钩子 */
   afterAdd?: (
